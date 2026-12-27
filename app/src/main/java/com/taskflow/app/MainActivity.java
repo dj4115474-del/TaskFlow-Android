@@ -2,6 +2,7 @@ package com.taskflow.app;
 
 import android.app.Activity;
 import android.content.res.ColorStateList;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Typeface;
@@ -79,11 +80,12 @@ public class MainActivity extends Activity {
         subBrand.setLetterSpacing(0.08f);
         brandText.addView(subBrand);
 
-        TextView today = text("TODAY", 10, CYAN, true);
+        TextView today = text("⚙  SETTINGS", 10, CYAN, true);
         today.setLetterSpacing(0.14f);
         today.setPadding(dp(12), dp(8), dp(12), dp(8));
         today.setBackground(round(PANEL_LIGHT, 30));
         top.addView(today);
+        today.setOnClickListener(v -> startActivity(new Intent(this, SettingsActivity.class)));
 
         TextView greeting = text("Your day,\nyour momentum.", 31, WHITE, true);
         greeting.setLineSpacing(dp(1), 1.0f);
