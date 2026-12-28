@@ -11,22 +11,18 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-
       - name: Build and test
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.9'
-          arguments: testDebugUnitTest assembleDebug
-
+          arguments: testDebugUnitTest assembleDebug -PSUPABASE_URL="${{ secrets.SUPABASE_URL }}" -PSUPABASE_PUBLISHABLE_KEY="${{ secrets.SUPABASE_PUBLISHABLE_KEY }}"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

@@ -1,190 +1,90 @@
 package com.taskflow.app;
 
 import android.Manifest;
-import android.app.Activity;
-import android.app.AlarmManager;
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.content.Intent;
-import android.content.SharedPreferences;
+import android.app.*;
+import android.content.*;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.Switch;
-import android.widget.TextView;
-import android.widget.Toast;
+import android.widget.*;
 import java.util.Calendar;
 
 public class SettingsActivity extends Activity {
-    private static final String CHANNEL_ID = "taskflow_reminders";
-    private static final int REQUEST_NOTIFICATIONS = 4102;
+    private static final String CHANNEL_ID="taskflow_reminders";
+    private static final int REQUEST_NOTIFICATIONS=4102;
     private SharedPreferences prefs;
+    private LinearLayout page;
     private Switch reminderSwitch;
-
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        prefs = getSharedPreferences("taskflow_settings", MODE_PRIVATE);
-        createChannel();
-
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(22), dp(24), dp(22), dp(24));
-        page.setBackgroundColor(0xFF080D19);
-
-        TextView eyebrow = label("TASKFLOW  /  SETTINGS", 11, 0xFF43D3FF, true);
-        eyebrow.setLetterSpacing(.12f);
-        page.addView(eyebrow);
-        TextView heading = label("Make TaskFlow\nyours.", 30, 0xFFF1F6FF, true);
-        heading.setPadding(0, dp(14), 0, dp(8));
-        page.addView(heading);
-        page.addView(label("Control reminders and personalize your workspace.", 14, 0xFF8B9BB5, false));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-        card.setBackground(round(0xFF111A2C, 18));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.setMargins(0, dp(26), 0, dp(14));
-        page.addView(card, cp);
-
-        card.addView(label("DAILY REMINDER", 11, 0xFF43D3FF, true));
-        TextView description = label("Get a gentle reminder every day at approximately 9:00 AM.", 13, 0xFF8B9BB5, false);
-        description.setPadding(0, dp(8), 0, dp(12));
-        card.addView(description);
-
-        reminderSwitch = new Switch(this);
-        reminderSwitch.setText("Daily task reminder");
-        reminderSwitch.setTextColor(0xFFF1F6FF);
-        reminderSwitch.setChecked(prefs.getBoolean("daily_reminder", false));
-        card.addView(reminderSwitch);
-        reminderSwitch.setOnCheckedChangeListener((button, enabled) -> {
-            if (enabled) enableReminder();
-            else {
-                prefs.edit().putBoolean("daily_reminder", false).apply();
-                cancelReminder();
-                Toast.makeText(this, "Daily reminder turned off", Toast.LENGTH_SHORT).show();
-            }
+    private TextView reminderTime;
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);prefs=getSharedPreferences("taskflow_settings",MODE_PRIVATE);createChannel();build();
+    }
+    private void build(){
+        page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(20),dp(22),dp(20),dp(24));page.setBackgroundColor(bg());
+        ScrollView scroll=new ScrollView(this);LinearLayout content=new LinearLayout(this);content.setOrientation(1);scroll.addView(content);
+        TextView back=label("‹  BACK",11,cyan(),true);content.addView(back);back.setOnClickListener(v->finish());
+        TextView heading=label("Your workspace.\nYour rules.",29,fg(),true);heading.setPadding(0,dp(18),0,dp(8));content.addView(heading);
+        content.addView(label("PERSONALIZE TASKFLOW",10,muted(),true));
+        section(content,"APPEARANCE");
+        LinearLayout themeCard=card(content);themeCard.addView(label("Color theme",14,fg(),true));
+        Spinner theme=new Spinner(this);String[] themes={"System default","Dark","Light"};theme.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_spinner_dropdown_item,themes));
+        theme.setSelection(prefs.getInt("theme_mode",0));themeCard.addView(theme);
+        theme.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> p){}
+            public void onItemSelected(android.widget.AdapterView<?> p,android.view.View v,int pos,long id){prefs.edit().putInt("theme_mode",pos).apply();Toast.makeText(SettingsActivity.this,"Theme preference saved. Full theme refresh is applied when the app restarts.",Toast.LENGTH_SHORT).show();}
         });
-
-        Button test = new Button(this);
-        test.setText("Send test notification");
-        test.setAllCaps(false);
-        page.addView(test, new LinearLayout.LayoutParams(-1, dp(52)));
-        test.setOnClickListener(v -> showTestNotification());
-
-        TextView appearance = label("APP APPEARANCE", 11, 0xFF43D3FF, true);
-        appearance.setPadding(0, dp(25), 0, dp(8));
-        page.addView(appearance);
-        TextView theme = label("Midnight navy  •  Electric blue  •  Silver", 14, 0xFFF1F6FF, true);
-        theme.setPadding(dp(15), dp(17), dp(15), dp(17));
-        theme.setBackground(round(0xFF111A2C, 14));
-        page.addView(theme);
-
-        TextView about = label("TASKFLOW  •  VERSION 1.0\nYour tasks stay saved on this device.", 11, 0xFF8B9BB5, false);
-        about.setGravity(Gravity.CENTER);
-        about.setPadding(0, dp(30), 0, dp(15));
-        page.addView(about);
-
-        Button back = new Button(this);
-        back.setText("Back to dashboard");
-        back.setAllCaps(false);
-        page.addView(back, new LinearLayout.LayoutParams(-1, dp(50)));
-        back.setOnClickListener(v -> finish());
+        section(content,"REMINDERS");
+        LinearLayout rem=card(content);
+        reminderSwitch=new Switch(this);reminderSwitch.setText("Daily planning reminder");reminderSwitch.setTextColor(fg());
+        reminderSwitch.setChecked(prefs.getBoolean("daily_reminder",false));rem.addView(reminderSwitch);
+        reminderTime=label("Reminder time: "+String.format("%02d:%02d",prefs.getInt("reminder_hour",9),prefs.getInt("reminder_minute",0)),12,muted(),false);
+        reminderTime.setPadding(0,dp(9),0,dp(8));rem.addView(reminderTime);
+        Button choose=new Button(this);choose.setText("Choose reminder time");choose.setAllCaps(false);rem.addView(choose);
+        choose.setOnClickListener(v->{Calendar c=Calendar.getInstance();new TimePickerDialog(this,(tp,h,m)->{prefs.edit().putInt("reminder_hour",h).putInt("reminder_minute",m).apply();reminderTime.setText("Reminder time: "+String.format("%02d:%02d",h,m));if(reminderSwitch.isChecked())scheduleReminder();},prefs.getInt("reminder_hour",9),prefs.getInt("reminder_minute",0),true).show();});
+        reminderSwitch.setOnCheckedChangeListener((b,on)->{if(on)enableReminder();else{prefs.edit().putBoolean("daily_reminder",false).apply();cancelReminder();}});
+        Button test=new Button(this);test.setText("Send test notification");test.setAllCaps(false);rem.addView(test);test.setOnClickListener(v->showTestNotification());
+        section(content,"DATA & PRIVACY");
+        LinearLayout data=card(content);
+        Button export=new Button(this);export.setText("Export task backup");export.setAllCaps(false);data.addView(export);export.setOnClickListener(v->startActivity(new Intent(this,BackupActivity.class).setAction("EXPORT")));
+        Button importB=new Button(this);importB.setText("Restore task backup");importB.setAllCaps(false);data.addView(importB);importB.setOnClickListener(v->startActivity(new Intent(this,BackupActivity.class).setAction("IMPORT")));
+        Button clear=new Button(this);clear.setText("Clear completed tasks");clear.setAllCaps(false);data.addView(clear);clear.setOnClickListener(v->new AlertDialog.Builder(this).setMessage("Delete all completed tasks from this device?").setNegativeButton("Cancel",null).setPositiveButton("Delete",(d,w)->{TaskDbHelper db=new TaskDbHelper(this);int n=db.clearCompleted();db.close();Toast.makeText(this,n+" completed tasks removed",Toast.LENGTH_SHORT).show();}).show());
+        section(content,"ACCOUNT");
+        LinearLayout account=card(content);account.addView(label("Sign in to your TaskFlow account to prepare for account-based access.",12,muted(),false));
+        Button signIn=new Button(this);signIn.setText("Open account");signIn.setAllCaps(false);account.addView(signIn);signIn.setOnClickListener(v->startActivity(new Intent(this,AccountActivity.class)));
+        section(content,"ABOUT");
+        TextView about=label("TASKFLOW  •  PERSONAL EDITION\nOffline tasks are stored on this device. Cloud task sync is not enabled yet.",11,muted(),false);about.setGravity(Gravity.CENTER);about.setPadding(0,dp(22),0,dp(12));content.addView(about);
+        page.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        Button backButton=new Button(this);backButton.setText("Done");backButton.setAllCaps(false);page.addView(backButton,new LinearLayout.LayoutParams(-1,dp(48)));backButton.setOnClickListener(v->finish());
         setContentView(page);
     }
-
-    private void enableReminder() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
-            return;
-        }
-        prefs.edit().putBoolean("daily_reminder", true).apply();
-        scheduleReminder();
-        Toast.makeText(this, "Daily reminder enabled", Toast.LENGTH_SHORT).show();
+    private void section(LinearLayout p,String title){TextView t=label(title,10,cyan(),true);t.setPadding(0,dp(22),0,dp(9));p.addView(t);}
+    private LinearLayout card(LinearLayout p){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(13),dp(14),dp(13));c.setBackground(round(panel(),16));p.addView(c);return c;}
+    private void enableReminder(){
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},REQUEST_NOTIFICATIONS);return;}
+        prefs.edit().putBoolean("daily_reminder",true).apply();scheduleReminder();Toast.makeText(this,"Daily reminder enabled",0).show();
     }
-
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
-        super.onRequestPermissionsResult(requestCode, permissions, results);
-        if (requestCode == REQUEST_NOTIFICATIONS) {
-            boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
-            if (granted) {
-                prefs.edit().putBoolean("daily_reminder", true).apply();
-                scheduleReminder();
-                Toast.makeText(this, "Notifications enabled", Toast.LENGTH_SHORT).show();
-            } else {
-                reminderSwitch.setChecked(false);
-                prefs.edit().putBoolean("daily_reminder", false).apply();
-                Toast.makeText(this, "Allow notifications in Android settings to use reminders", Toast.LENGTH_LONG).show();
-            }
-        }
+    @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==REQUEST_NOTIFICATIONS){boolean ok=g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED;if(ok){prefs.edit().putBoolean("daily_reminder",true).apply();scheduleReminder();}else{reminderSwitch.setChecked(false);prefs.edit().putBoolean("daily_reminder",false).apply();}}}
+    private void scheduleReminder(){
+        AlarmManager a=(AlarmManager)getSystemService(ALARM_SERVICE);if(a==null)return;
+        Intent i=new Intent(this,ReminderReceiver.class);PendingIntent pi=PendingIntent.getBroadcast(this,701,i,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));
+        Calendar c=Calendar.getInstance();c.set(Calendar.HOUR_OF_DAY,prefs.getInt("reminder_hour",9));c.set(Calendar.MINUTE,prefs.getInt("reminder_minute",0));c.set(Calendar.SECOND,0);
+        if(c.getTimeInMillis()<=System.currentTimeMillis())c.add(Calendar.DAY_OF_YEAR,1);
+        a.setInexactRepeating(AlarmManager.RTC_WAKEUP,c.getTimeInMillis(),AlarmManager.INTERVAL_DAY,pi);
     }
-
-    private void scheduleReminder() {
-        AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
-        if (alarms == null) return;
-        Intent intent = new Intent(this, ReminderReceiver.class);
-        PendingIntent pending = PendingIntent.getBroadcast(this, 701, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-        Calendar when = Calendar.getInstance();
-        when.set(Calendar.HOUR_OF_DAY, 9);
-        when.set(Calendar.MINUTE, 0);
-        when.set(Calendar.SECOND, 0);
-        if (when.getTimeInMillis() <= System.currentTimeMillis()) when.add(Calendar.DAY_OF_YEAR, 1);
-        alarms.setInexactRepeating(AlarmManager.RTC_WAKEUP, when.getTimeInMillis(), AlarmManager.INTERVAL_DAY, pending);
-    }
-
-    private void cancelReminder() {
-        AlarmManager alarms = (AlarmManager) getSystemService(ALARM_SERVICE);
-        Intent intent = new Intent(this, ReminderReceiver.class);
-        PendingIntent pending = PendingIntent.getBroadcast(this, 701, intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0));
-        if (alarms != null) alarms.cancel(pending);
-        pending.cancel();
-    }
-
-    private void createChannel() {
-        if (Build.VERSION.SDK_INT >= 26) {
-            NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Task reminders", NotificationManager.IMPORTANCE_DEFAULT);
-            channel.setDescription("Daily reminders to review your tasks");
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager != null) manager.createNotificationChannel(channel);
-        }
-    }
-
-    private void showTestNotification() {
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
-            Toast.makeText(this, "Allow notifications, then tap the test button again", Toast.LENGTH_LONG).show();
-            return;
-        }
-        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (manager != null) manager.notify(702, buildNotification(this));
-    }
-
-    static Notification buildNotification(android.content.Context context) {
-        Notification.Builder builder = new Notification.Builder(context)
-                .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle("A fresh start with TaskFlow")
-                .setContentText("Take a moment to review your tasks for today.")
-                .setAutoCancel(true);
-        if (Build.VERSION.SDK_INT >= 26) builder.setChannelId(CHANNEL_ID);
-        return builder.build();
-    }
-
-    private TextView label(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        if (bold) t.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
-        return t;
-    }
-    private android.graphics.drawable.GradientDrawable round(int color, int radius) {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
-        d.setColor(color); d.setCornerRadius(dp(radius)); return d;
-    }
-    private int dp(int v) { return (int)(v * getResources().getDisplayMetrics().density + .5f); }
+    private void cancelReminder(){AlarmManager a=(AlarmManager)getSystemService(ALARM_SERVICE);Intent i=new Intent(this,ReminderReceiver.class);PendingIntent pi=PendingIntent.getBroadcast(this,701,i,PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0));if(a!=null)a.cancel(pi);pi.cancel();}
+    private void createChannel(){if(Build.VERSION.SDK_INT>=26){NotificationChannel c=new NotificationChannel(CHANNEL_ID,"Task reminders",NotificationManager.IMPORTANCE_DEFAULT);c.setDescription("TaskFlow planning reminders");((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).createNotificationChannel(c);}}
+    private void showTestNotification(){if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},REQUEST_NOTIFICATIONS);return;}NotificationManager m=(NotificationManager)getSystemService(NOTIFICATION_SERVICE);if(m!=null)m.notify(702,buildNotification(this));}
+    static Notification buildNotification(Context c){Notification.Builder b=new Notification.Builder(c).setSmallIcon(android.R.drawable.ic_popup_reminder).setContentTitle("A fresh start with TaskFlow").setContentText("Take a moment to review your plans for today.").setAutoCancel(true);if(Build.VERSION.SDK_INT>=26)b.setChannelId(CHANNEL_ID);return b.build();}
+    private int bg(){return prefs.getInt("theme_mode",0)==2?0xFFF4F7FC:0xFF080D19;}
+    private int panel(){return prefs.getInt("theme_mode",0)==2?0xFFFFFFFF:0xFF111A2C;}
+    private int fg(){return prefs.getInt("theme_mode",0)==2?0xFF17243A:0xFFF1F6FF;}
+    private int muted(){return prefs.getInt("theme_mode",0)==2?0xFF64748B:0xFF8B9BB5;}
+    private int cyan(){return 0xFF43A8FF;}
+    private TextView label(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private GradientDrawable round(int c,int r){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(r));return d;}
+    private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
 }
